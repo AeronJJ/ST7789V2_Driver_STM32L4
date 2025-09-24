@@ -98,10 +98,8 @@ void LCD_Set_Pixel(const uint16_t x, const uint16_t y, uint8_t colour);
 *   This function gets the status of a pixel in the screen buffer.
 *   @param  x - the x co-ordinate of the pixel (0 to 83)
 *   @param  y - the y co-ordinate of the pixel (0 to 47)
-*   @returns
-*       0           - pixel is clear
-*       1    - pixel is set*/
-int getPixel(unsigned int const x, unsigned int const y);
+*   @returns - colour of pixel*/
+uint8_t LCD_Get_Pixel(const uint16_t x, const uint16_t y);
 
 /* Refresh display
 *   This functions sends the screen buffer to the display.*/
@@ -116,8 +114,9 @@ void LCD_randomiseBuffer();
 
 /* Plot Array
 *   This function plots a one-dimensional array in the buffer.
-*   @param array[] - y values of the plot. Values should be normalised in the range 0.0 to 1.0. First 84 plotted.*/
-void LCD_plotArray(float const array[]);
+*   @param array[] - y values of the plot. Values should be normalised in the range 0.0 to 1.0. First 84 plotted.
+*   @param colour  - Value from 0-15 referring to the colour map colour.*/
+void LCD_plotArray(float const array[], const uint8_t colour);
 
 /* Draw Circle
 *   This function draws a circle at the specified origin with specified radius in the screen buffer

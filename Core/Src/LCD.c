@@ -119,6 +119,16 @@ void LCD_Set_Pixel(const uint16_t x, const uint16_t y, uint8_t colour) {
   }
 }
 
+uint8_t LCD_Get_Pixel(const uint16_t x, const uint16_t y) {
+  uint16_t pixel = x * y;
+  if (pixel & 0x1) {
+    return (image_buffer[pixel >> 1] & 0xF0) >> 4;
+  }
+  else {
+    return (image_buffer[pixel >> 1] & 0x0F);
+  }
+}
+
 void LCD_Fill_Buffer(const uint8_t colour) {
   for (int y = 0; y < ST7789V2_HEIGHT; y++) {
     track_changes[y] = 1;
@@ -176,7 +186,22 @@ void LCD_Refresh(ST7789V2_cfg_t* cfg) {
   }
 }
 
-void LCD_Draw_Circle(const uint16_t x0, const uint16_t y0, const uint16_t radius, const uint8_t colour, const uint8_t fill){
+void LCD_randomiseBuffer() {
+  for(int i = 0; i < BUFFER_LENGTH; i++) {
+    image_buffer[i] = rand()%256;  // generate random byte
+  }
+}
+
+void LCD_plotArray(float const array[], const uint8_t colour) {
+  for (int i=0; i<ST7789V2_WIDTH; i++) {  // loop through array
+    // elements are normalised from 0.0 to 1.0, so multiply
+    // by 47 to convert to pixel range, and subtract from 47
+    // since top-left is 0,0 in the display geometry
+    LCD_Set_Pixel(i, ST7789V2_HEIGHT - (int)(array[i]*(float)ST7789V2_HEIGHT), colour);
+  }
+}
+
+void LCD_Draw_Circle(const uint16_t x0, const uint16_t y0, const uint16_t radius, const uint8_t colour, const uint8_t fill) {
 
   // from http://en.wikipedia.org/wiki/Midpoint_circle_algorithm
   int x = radius;
