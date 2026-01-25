@@ -1,3 +1,12 @@
+/*
+Driver for the ST7789V2 LCD display controller, for ELEC2645 module.
+Intended for use with STM32L4 series microcontrollers, specifically the NUCLEO0-L476RG board.
+Tested with the Pimoroni 1.54" SPI Colour Square LCD (240x240) Breakout
+https://shop.pimoroni.com/products/1-54-spi-colour-square-lcd-240x240-breakout?variant=39351811702867
+
+Written by Aeron Jarvis with extremely minor modifications by James Avery
+*/
+
 #ifndef ST7789V2_Driver_h
 #define ST7789V2_Driver_h
 
@@ -58,7 +67,7 @@
 
 #define ST7789V2_WIDTH 240
 
-#define ST7789V2_HEIGHT 280
+#define ST7789V2_HEIGHT 240
 
 #define GPIO_SET_LSB 0
 

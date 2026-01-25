@@ -1,34 +1,68 @@
+/*
+Functions for using LCD screen with ST7789V2 controller.
+Drawing pixels, shapes, text, sprites, etc.
+All colours are in RGB565 format (16-bit).
+
+Written by Aeron Jarvis and James Avery
+*/
+
 #ifndef LCD_h
 #define LCD_h
 
 #include "ST7789V2_Driver.h"
 #include <stdlib.h>
 
-// https://github.com/newdigate/rgb565_colors for more colours
+// ========== Colour definitions ==========
 
-#define RGB565_BLACK      0x0000
-#define RGB565_WHITE      0xFFFF
-#define RGB565_RED        0xF800
-#define RGB565_GREEN      0x07E0
-#define RGB565_BLUE       0x001F
-#define RGB565_YELLOW     0xFFE0
-#define RGB565_CYAN       0x07FF
-#define RGB565_MAGENTA    0xF81F
-#define RGB565_GRAY       0x8410
-#define RGB565_LIGHT_GRAY 0xC618
-#define RGB565_DARK_GRAY  0x4208
-#define RGB565_ORANGE     0xFD20
-#define RGB565_BROWN      0xA145
-#define RGB565_PINK       0xFC18
-#define RGB565_PURPLE     0x780F
-#define RGB565_TEAL       0x0438
-#define RGB565_NAVY       0x000F
-#define RGB565_MAROON     0x8000
-#define RGB565_OLIVE      0x8400
-#define RGB565_SKY_BLUE   0x867D
-#define RGB565_GOLD       0xFEA0
-#define RGB565_VIOLET     0x915C
+// Each pixel on the LCD is represented by a 16-bit value in RGB565 format
+// https://github.com/newdigate/rgb565_colours or https://rgbcolourpicker.com/565
+// for more colours. You can also use an online converter like http://www.rinkydinkelectronics.com/calc_rgb565.php  
+//
+// However before use here they need to be byte-swapped for ST7789V2 little-endian format.
+// i.e. Red is 0xF800 (big endian) but byte swapped to 0x00F8 (little endian) here.
 
+// Basic colours - either chosen for ease of use or high contrast
+// some based on https://sashamaps.net/docs/resources/20-colors/ 
+#define RGB565_BLACK      0x0000 
+#define RGB565_WHITE      0xFFFF 
+#define RGB565_RED        0x00F8 
+#define RGB565_GREEN      0xE007 
+#define RGB565_BLUE       0x1F00 
+#define RGB565_YELLOW     0xE0FF 
+#define RGB565_CYAN       0xFF07 
+#define RGB565_MAGENTA    0x1FF8
+#define RGB565_GREY       0x1084
+#define RGB565_LIGHT_GREY 0x18C6
+#define RGB565_DARK_GREY  0x0842
+#define RGB565_ORANGE     0x20FD
+#define RGB565_BROWN      0x45A1
+#define RGB565_PINK       0x18FC
+#define RGB565_PURPLE     0x0F78
+#define RGB565_TEAL       0x3804
+#define RGB565_NAVY       0x0F00
+#define RGB565_MAROON     0x0080
+#define RGB565_OLIVE      0x0084
+#define RGB565_SKY_BLUE   0x7D86
+#define RGB565_GOLD       0xA0FE
+#define RGB565_VIOLET     0x5C91
+#define RGB565_RED_BRIGHT    0xC9E0  
+#define RGB565_GREEN_BRIGHT  0xA93D  
+#define RGB565_BLUE_BRIGHT   0x0B42  
+#define RGB565_APRICOT       0xB6F5  
+#define RGB565_LAVENDER      0x5FD8  
+#define RGB565_MINT          0xF8A7  
+#define RGB565_BEIGE         0xD9FD  
+#define RGB565_LIME_BRIGHT   0xE8B9  
+#define RGB565_MAGENTA_BRIGHT 0xBCF1 
+#define RGB565_CYAN_BRIGHT   0xBE44  
+#define RGB565_ORANGE_BRIGHT 0x06F4  
+#define RGB565_PURPLE_BRIGHT 0xDE90  
+#define RGB565_PINK_BRIGHT   0x5AF8  
+#define RGB565_TEAL_BRIGHT   0xD244  
+#define RGB565_GREY_STANDARD 0xB5A8 
+
+// These colours are used in the default colour palette
+// Selected from the above for high contrast and variety
 #define LCD_COLOUR_0  RGB565_BLACK
 #define LCD_COLOUR_1  RGB565_WHITE
 #define LCD_COLOUR_2  RGB565_RED
@@ -42,9 +76,69 @@
 #define LCD_COLOUR_10 RGB565_GOLD
 #define LCD_COLOUR_11 RGB565_VIOLET
 #define LCD_COLOUR_12 RGB565_BROWN
-#define LCD_COLOUR_13 RGB565_GRAY
+#define LCD_COLOUR_13 RGB565_GREY
 #define LCD_COLOUR_14 RGB565_CYAN
 #define LCD_COLOUR_15 RGB565_MAGENTA
+
+// Vintage palette - 16 colours based on vintage consoles and computers
+// adapted from https://androidarts.com/palette/16pal.htm
+#define RGB565_VINTAGE_0   0x0000  // Black 0x0000
+#define RGB565_VINTAGE_1   0xF39C  // Grey 0x9CF3
+#define RGB565_VINTAGE_2   0xFFFF  // White 0xFFFF
+#define RGB565_VINTAGE_3   0x26B9  // Red 0xB926
+#define RGB565_VINTAGE_4   0x71E3  // Magenta/Pink  0xE371
+#define RGB565_VINTAGE_5   0xE549  // Brown 0x49E5
+#define RGB565_VINTAGE_6   0x24A3  // Orange/Brown 0xA324
+#define RGB565_VINTAGE_7   0x46EC  // Orange 0xEC46
+#define RGB565_VINTAGE_8   0x0DF7  // Yellow 0xF70D
+#define RGB565_VINTAGE_9   0x492A  // Dark Teal 0x2A49
+#define RGB565_VINTAGE_10  0x4344  // Green 0x4443
+#define RGB565_VINTAGE_11  0x64A6  // Yellow-Green 0xA664
+#define RGB565_VINTAGE_12  0x2619  // Dark Blue 0x1926
+#define RGB565_VINTAGE_13  0xB002  // Blue 	0x02B0
+#define RGB565_VINTAGE_14  0x1E35  // Light Blue 0x351E
+#define RGB565_VINTAGE_15  0xFDB6  // Cyan/Light Blue 0xB6FD
+
+// Greyscale palette - 16 levels from black to white (byte-swapped RGB565)
+#define RGB565_GREY_0   0x0000  // #000000
+#define RGB565_GREY_1   0xC318  // #181818
+#define RGB565_GREY_2   0x4529  // #282828
+#define RGB565_GREY_3   0xC739  // #383838
+#define RGB565_GREY_4   0x2842  // #474747
+#define RGB565_GREY_5   0xAA52  // #565656
+#define RGB565_GREY_6   0x2C63  // #646464
+#define RGB565_GREY_7   0x8E73  // #717171
+#define RGB565_GREY_8   0xEF7B  // #7e7e7e
+#define RGB565_GREY_9   0x718C  // #8c8c8c
+#define RGB565_GREY_10  0xD39C  // #9b9b9b
+#define RGB565_GREY_11  0x55AD  // #ababab
+#define RGB565_GREY_12  0xF7BD  // #bdbdbd
+#define RGB565_GREY_13  0x9AD6  // #d1d1d1
+#define RGB565_GREY_14  0x3CE7  // #e7e7e7
+#define RGB565_GREY_15  0xFFFF  // #ffffff
+
+
+
+// ========== Buffer Configuration ==========
+#define BUFFER_LENGTH ST7789V2_HEIGHT*ST7789V2_WIDTH/2  // 4 pixels per byte (2 bits per pixel)
+
+// ========== Function Prototypes ==========
+
+/* Palette Selection 
+*   See palette definitions in LCD.c for examples of how to create custom palettes.
+*   Each palette is an array of 16 RGB565 colour values that map to colour indices 0-15. */
+typedef enum {
+    PALETTE_DEFAULT = 0,
+    PALETTE_GREYSCALE = 1,
+    PALETTE_VINTAGE = 2,
+    PALETTE_CUSTOM = 3
+} LCD_Palette;
+
+/* Set Colour Palette
+*   Switches the active colour palette. Buffer content remains the same (0-15), only the RBG565 colours change
+*   when LCD_Refresh() is called.
+*   @param palette - The palette to activate (PALETTE_DEFAULT, PALETTE_GREYSCALE, PALETTE_VINTAGE, PALETTE_CUSTOM)*/
+void LCD_Set_Palette(LCD_Palette palette);
 
 /* Initialise display
 *   Powers up the display and turns on backlight.
@@ -149,13 +243,44 @@ void LCD_Draw_Line(const uint16_t x0, const uint16_t y0, const uint16_t x1, cons
 void LCD_Draw_Rect(const uint16_t x0, const uint16_t y0, const uint16_t width, const uint16_t height, const uint8_t colour, const uint8_t fill);
 
 /* Draw Sprite
-*   This function draws a sprite as defined in a 2D array
+*   This function draws a sprite as defined in a 2D array. Sprite values directly map to colour indices.
 *   @param  x0 - x-coordinate of origin (top-left)
 *   @param  y0 - y-coordinate of origin (top-left)
 *   @param  nrows - number of rows in sprite
 *   @param  ncols - number of columns in sprite
-*   @param  sprite - 2D array representing the sprite*/
+*   @param  sprite - 2D array (255=transparent, 0=LCD_COLOUR_0/black, 1=LCD_COLOUR_1/white, etc.)*/
 void LCD_Draw_Sprite(const uint16_t x0, const uint16_t y0, const uint16_t nrows, const uint16_t ncols, const uint8_t *sprite);
+
+/* Draw Sprite with Colour Override
+*   This function draws a sprite with all non-transparent pixels set to the specified colour. 255 is transparent.
+*   @param  x0 - x-coordinate of origin (top-left)
+*   @param  y0 - y-coordinate of origin (top-left)
+*   @param  nrows - number of rows in sprite
+*   @param  ncols - number of columns in sprite
+*   @param  sprite - 2D array (255=transparent, any other value=draw with colour)
+*   @param  colour - Value from 0-15 referring to the colour map colour (replaces all non-transparent values)*/
+void LCD_Draw_Sprite_Colour(const uint16_t x0, const uint16_t y0, const uint16_t nrows, const uint16_t ncols, const uint8_t *sprite, const uint8_t colour);
+
+/* Draw Sprite Scaled
+*   This function draws a sprite scaled by an integer factor. Sprite values directly map to colour indices.
+*   @param  x0 - x-coordinate of origin (top-left)
+*   @param  y0 - y-coordinate of origin (top-left)
+*   @param  nrows - number of rows in sprite
+*   @param  ncols - number of columns in sprite
+*   @param  sprite - 2D array (255=transparent, 0=LCD_COLOUR_0/black, 1=LCD_COLOUR_1/white, etc.)
+*   @param  scale - integer scale factor (1=original size, 2=double size, 3=triple, etc.)*/
+void LCD_Draw_Sprite_Scaled(const uint16_t x0, const uint16_t y0, const uint16_t nrows, const uint16_t ncols, const uint8_t *sprite, const uint8_t scale);
+
+/* Draw Sprite with Colour Override and Scaling
+*   This function draws a sprite scaled by an integer factor with all non-transparent pixels set to the specified colour.
+*   @param  x0 - x-coordinate of origin (top-left)
+*   @param  y0 - y-coordinate of origin (top-left)
+*   @param  nrows - number of rows in sprite
+*   @param  ncols - number of columns in sprite
+*   @param  sprite - 2D array (255=transparent, any other value=draw with colour)
+*   @param  colour - Value from 0-15 referring to the colour map colour (replaces all non-transparent values)
+*   @param  scale - integer scale factor (1=original size, 2=double size, 3=triple, etc.)*/
+void LCD_Draw_Sprite_Colour_Scaled(const uint16_t x0, const uint16_t y0, const uint16_t nrows, const uint16_t ncols, const uint8_t *sprite, const uint8_t colour, const uint8_t scale);
 
 /* Fill Buffer
 *   This function fills the image buffer with the desired colour

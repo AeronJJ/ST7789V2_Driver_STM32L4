@@ -3,7 +3,7 @@
 void delay_ms_approx(uint16_t ms) {
   // Crude ms delay function, use hal for more accurate timing functions
   for (int i = 0; i < 5714*ms; i++) {
-    __asm("nop");
+    __asm("nop"); // do nothing in a way that stops the compiler optimising out the loop
   }
 }
 

@@ -1,5 +1,15 @@
 # ST7789V2_Driver_STM32L4
 
+Driver for the ST7789V2 LCD Screen for the Nucleo L476RG, for the ELEC2645 module. 
+
+Intended for use with the Pimoroni 1.54" SPI Colour Square LCD (240x240) Breakout PIM576
+https://shop.pimoroni.com/products/1-54-spi-colour-square-lcd-240x240-breakout?variant=39351811702867 
+
+Also tested with https://wiki.seeedstudio.com/1-69inch_lcd_spi_display/ 
+
+In the ELEC2645 labs the project setup has already been done, so this setup information is only required if you want to create your own projects. 
+
+
 ## Requirements
  - stm32l476xx.h and all sub-dependencies
 

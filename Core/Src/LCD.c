@@ -1,30 +1,44 @@
 #include "LCD.h"
 
-// #define BUFFER_LENGTH ST7789V2_HEIGHT*ST7789V2_WIDTH*2
-#define BUFFER_LENGTH ST7789V2_HEIGHT*ST7789V2_WIDTH/2
 
-
+// Image buffer storing pixel data, 4 pixels per byte (2 bits per pixel)
 static uint8_t image_buffer[BUFFER_LENGTH];
-static uint8_t track_changes[ST7789V2_HEIGHT];
+// Tracks which rows have changed and need to be refreshed, this speeds up LCD_Refresh by only sending data for those rows
+static uint8_t track_changes[ST7789V2_HEIGHT]; 
 
-static const uint16_t colour_map[16] = {
-    LCD_COLOUR_0,
-    LCD_COLOUR_1,
-    LCD_COLOUR_2,
-    LCD_COLOUR_3,
-    LCD_COLOUR_4,
-    LCD_COLOUR_5,
-    LCD_COLOUR_6,
-    LCD_COLOUR_7,
-    LCD_COLOUR_8,
-    LCD_COLOUR_9,
-    LCD_COLOUR_10,
-    LCD_COLOUR_11,
-    LCD_COLOUR_12,
-    LCD_COLOUR_13,
-    LCD_COLOUR_14,
-    LCD_COLOUR_15
+// Define multiple palettes. These must be kept in sync with the LCD_Palette enum
+// and the LCD_Set_Palette function
+// Each palette is an array of 16 RGB565 colour values
+static const uint16_t palette_default[16] = {
+    LCD_COLOUR_0,  LCD_COLOUR_1,  LCD_COLOUR_2,  LCD_COLOUR_3,
+    LCD_COLOUR_4,  LCD_COLOUR_5,  LCD_COLOUR_6,  LCD_COLOUR_7,
+    LCD_COLOUR_8,  LCD_COLOUR_9,  LCD_COLOUR_10, LCD_COLOUR_11,
+    LCD_COLOUR_12, LCD_COLOUR_13, LCD_COLOUR_14, LCD_COLOUR_15
 };
+
+static const uint16_t palette_greyscale[16] = {
+    RGB565_GREY_0,  RGB565_GREY_1,  RGB565_GREY_2,  RGB565_GREY_3,
+    RGB565_GREY_4,  RGB565_GREY_5,  RGB565_GREY_6,  RGB565_GREY_7,
+    RGB565_GREY_8,  RGB565_GREY_9,  RGB565_GREY_10, RGB565_GREY_11,
+    RGB565_GREY_12, RGB565_GREY_13, RGB565_GREY_14, RGB565_GREY_15
+};
+
+static const uint16_t palette_vintage[16] = {
+    RGB565_VINTAGE_0,  RGB565_VINTAGE_1,  RGB565_VINTAGE_2,  RGB565_VINTAGE_3,
+    RGB565_VINTAGE_4,  RGB565_VINTAGE_5,  RGB565_VINTAGE_6,  RGB565_VINTAGE_7,
+    RGB565_VINTAGE_8,  RGB565_VINTAGE_9,  RGB565_VINTAGE_10, RGB565_VINTAGE_11,
+    RGB565_VINTAGE_12, RGB565_VINTAGE_13, RGB565_VINTAGE_14, RGB565_VINTAGE_15
+};
+
+static const uint16_t palette_custom[16] = {
+    RGB565_BLACK, RGB565_MINT, RGB565_GREEN_BRIGHT, RGB565_LAVENDER,
+    RGB565_APRICOT, RGB565_TEAL, RGB565_LIME_BRIGHT, RGB565_SKY_BLUE,
+    RGB565_BEIGE , RGB565_SKY_BLUE, RGB565_CYAN, RGB565_VINTAGE_6,
+    RGB565_PINK_BRIGHT, RGB565_CYAN_BRIGHT, RGB565_TEAL_BRIGHT, RGB565_CYAN_BRIGHT
+};
+
+// Active palette pointer (defaults to palette_default)
+static const uint16_t *colour_map = palette_default;
 
 void LCD_init(ST7789V2_cfg_t* cfg) {
   ST7789V2_Init(cfg);
@@ -53,6 +67,28 @@ void LCD_clear() {
   }
   for (int i = 0; i < BUFFER_LENGTH >> 2; i++) {
     ((uint32_t*)image_buffer)[i] = 0;
+  }
+}
+
+void LCD_Set_Palette(LCD_Palette palette) {
+  switch(palette) {
+    case PALETTE_GREYSCALE:
+      colour_map = palette_greyscale;
+      break;
+    case PALETTE_VINTAGE:
+      colour_map = palette_vintage;
+      break;
+    case PALETTE_CUSTOM:
+      colour_map = palette_custom;
+      break;
+    case PALETTE_DEFAULT:
+    default:
+      colour_map = palette_default;
+      break;
+  }
+  // Mark all rows as changed to force a full refresh
+  for (int y = 0; y < ST7789V2_HEIGHT; y++) {
+    track_changes[y] = 1;
   }
 }
 
@@ -98,8 +134,10 @@ void LCD_printChar(char const c, const uint16_t x, const uint16_t y, uint8_t col
       int pixel_x = x+i;
       if (pixel_x > ST7789V2_WIDTH-1) // ensure pixel isn't outside the buffer size (0 - 83)
         break;
-      if (font5x7_[(c - 32)*5 + i]) {
-        LCD_Set_Pixel(pixel_x, y, colour);
+      for (int j = 0; j < 7; j++) {
+        if (font5x7_[(c - 32)*5 + i] & (1u << j)) {
+          LCD_Set_Pixel(pixel_x, y+j, colour);
+        }
       }
       // image_buffer[pixel_x + y * ST7789V2_HEIGHT] = font5x7[(c - 32)*5 + i]; // array is offset by 32 relative to ASCII, each character is 5 pixels wide
     }
@@ -108,7 +146,7 @@ void LCD_printChar(char const c, const uint16_t x, const uint16_t y, uint8_t col
 
 void LCD_Set_Pixel(const uint16_t x, const uint16_t y, uint8_t colour) {
   track_changes[y] = 1;
-  uint16_t index = (ST7789V2_WIDTH*y + x) / 2;
+  uint16_t index = (ST7789V2_WIDTH*y + x) >> 1;  // Bit shift instead of divide by 2
   if (x < ST7789V2_WIDTH && y < ST7789V2_HEIGHT) {
     if (x&1) {
       image_buffer[index] = (colour << 4) | (image_buffer[index] & 0x0F);
@@ -144,11 +182,14 @@ static uint16_t line_buffer0[lines_per_buffer*240]; // 240 * 2 Bytes * n rows
 static uint16_t line_buffer1[lines_per_buffer*240]; // 240 * 2 Bytes * n rows
 
 void LCD_Refresh(ST7789V2_cfg_t* cfg) {
-  ST7789V2_Set_Address_Window(cfg, 0, 20, 239, 299); 
+  ST7789V2_Set_Address_Window(cfg, 0, 0, 239, 239); 
   ST7789V2_Send_Command(cfg, 0x2C);
 
   int buf = 0;
-  for (int i = 0; i < (int)((280/2)/lines_per_buffer); i++) {
+  const int loop_count = 120;  // Pre-calculate (240/2)/lines_per_buffer = 120
+  const int pixels_per_line = 120 * lines_per_buffer;
+  
+  for (int i = 0; i < loop_count; i++) {
     // First line buffer
     if (track_changes[2*i]) {
       if (!buf) {
@@ -162,9 +203,9 @@ void LCD_Refresh(ST7789V2_cfg_t* cfg) {
         line_buffer0[2*j+1] = colour_map[double_pixel >> 4];
       }
       
-      ST7789V2_Set_Address_Window(cfg, 0, 20 + 2*i, 239, 20 + 2*i); 
+      ST7789V2_Set_Address_Window(cfg, 0, 2*i, 239, 2*i); 
       ST7789V2_Send_Command(cfg, 0x2C);
-      ST7789V2_Send_Data_Block(cfg, (uint8_t*) line_buffer0, (int)(480*lines_per_buffer));
+      ST7789V2_Send_Data_Block(cfg, (uint8_t*) line_buffer0, 480*lines_per_buffer);
     }
 
     // Second line buffer
@@ -174,21 +215,24 @@ void LCD_Refresh(ST7789V2_cfg_t* cfg) {
       }
       buf = 1;
       track_changes[2*i + 1] = 0;
-      for (int j = 0; j < (int)(120*lines_per_buffer); j++) {
-        uint8_t double_pixel = image_buffer[120 * (2*i*lines_per_buffer+1) + j];
+      
+      // Pre-calculate buffer offset to avoid repeated multiplication
+      const int buffer_offset = 120 * (2*i*lines_per_buffer + 1);
+      for (int j = 0; j < pixels_per_line; j++) {
+        uint8_t double_pixel = image_buffer[buffer_offset + j];
         line_buffer1[2*j] = colour_map[double_pixel & 0x0F];
         line_buffer1[2*j+1] = colour_map[double_pixel >> 4];
       }
-      ST7789V2_Set_Address_Window(cfg, 0, 20 + (2*i+1), 239, 20 + (2*i+1)); 
+      ST7789V2_Set_Address_Window(cfg, 0, 2*i+1, 239, 2*i+1); 
       ST7789V2_Send_Command(cfg, 0x2C);
-      ST7789V2_Send_Data_Block(cfg, (uint8_t*) line_buffer1, (int)(480*lines_per_buffer));
+      ST7789V2_Send_Data_Block(cfg, (uint8_t*) line_buffer1, 480*lines_per_buffer);
     }
   }
 }
 
 void LCD_randomiseBuffer() {
   for(int i = 0; i < BUFFER_LENGTH; i++) {
-    image_buffer[i] = rand()%256;  // generate random byte
+    image_buffer[i] = (uint8_t)rand();  // Cast truncates to byte, avoiding slow modulo
   }
 }
 
@@ -245,6 +289,12 @@ void LCD_Draw_Line(const uint16_t x0, const uint16_t y0, const uint16_t x1, cons
   const int16_t y_range = (int)y1 - (int)y0;
   const int16_t x_range = (int)x1 - (int)x0;;
 
+  // Handle single point case (both ranges are zero)
+  if (x_range == 0 && y_range == 0) {
+    LCD_Set_Pixel(x0, y0, colour);
+    return;
+  }
+
   // if dotted line, set step to 2, else step is 1
   // const uint16_t step = (type==2) ? 2:1;
   uint16_t step = 1;
@@ -296,11 +346,59 @@ void LCD_Draw_Rect(const uint16_t x0, const uint16_t y0, const uint16_t width, c
     }
 }
 
+void LCD_Draw_Sprite_Scaled(const uint16_t x0, const uint16_t y0, const uint16_t nrows, const uint16_t ncols, const uint8_t *sprite, const uint8_t scale){
+  if (scale == 0) {
+    return;
+  }
+
+  for (int i = 0; i < nrows; i++) {
+    for (int j = 0 ; j < ncols ; j++) {
+      const int pixel = *((sprite + i * ncols) + j);
+      if (pixel != 255) {  // 255 is transparent
+        const uint16_t base_x = x0 + j * scale;
+        const uint16_t base_y = y0 + i * scale;
+        for (uint8_t dy = 0; dy < scale; dy++) {
+          for (uint8_t dx = 0; dx < scale; dx++) {
+            LCD_Set_Pixel(base_x + dx, base_y + dy, pixel);
+          }
+        }
+      }
+    }
+  }
+}
+
 void LCD_Draw_Sprite(const uint16_t x0, const uint16_t y0, const uint16_t nrows, const uint16_t ncols, const uint8_t *sprite){
+  LCD_Draw_Sprite_Scaled(x0, y0, nrows, ncols, sprite, 1);
+}
+
+void LCD_Draw_Sprite_Colour(const uint16_t x0, const uint16_t y0, const uint16_t nrows, const uint16_t ncols, const uint8_t *sprite, const uint8_t colour){
   for (int i = 0; i < nrows; i++) {
     for (int j = 0 ; j < ncols ; j++) {
       int pixel = *((sprite+i*ncols)+j);
-      LCD_Set_Pixel(x0+j,y0+i, pixel);
+      if (pixel != 255) {  // 255 is transparent
+        LCD_Set_Pixel(x0+j,y0+i, colour);
+      }
+    }
+  }
+}
+
+void LCD_Draw_Sprite_Colour_Scaled(const uint16_t x0, const uint16_t y0, const uint16_t nrows, const uint16_t ncols, const uint8_t *sprite, const uint8_t colour, const uint8_t scale){
+  if (scale == 0) {
+    return;
+  }
+
+  for (int i = 0; i < nrows; i++) {
+    for (int j = 0 ; j < ncols ; j++) {
+      const int pixel = *((sprite + i * ncols) + j);
+      if (pixel != 255) {  // 255 is transparent
+        const uint16_t base_x = x0 + j * scale;
+        const uint16_t base_y = y0 + i * scale;
+        for (uint8_t dy = 0; dy < scale; dy++) {
+          for (uint8_t dx = 0; dx < scale; dx++) {
+            LCD_Set_Pixel(base_x + dx, base_y + dy, colour);
+          }
+        }
+      }
     }
   }
 }
