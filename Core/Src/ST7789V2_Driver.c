@@ -147,16 +147,6 @@ void ST7789V2_Fill(ST7789V2_cfg_t* cfg, uint16_t* colour, uint32_t len) {
   }
 }
 
-// void gpio_init(ST7789V2_cfg_t* cfg) {
-//   RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN; // GPIOB for SPI2 pins
-
-//   GPIOB->MODER = 0xB97FFFD7;
-//   GPIOB->OTYPER = 0x00000000;
-//   GPIOB->OSPEEDR = 0xCF000000;
-//   GPIOB->PUPDR = 0x00000010;
-//   GPIOB->AFR[1] = 0x50500000;
-// }
-
 void gpio_init(ST7789V2_cfg_t *cfg) {
   // Enable clocks for all pins (technically MOSI, CS, and SCLK are all on same port so separate enables are redundant)
   gpio_enable_clock(cfg->RST.port);
@@ -177,17 +167,17 @@ void gpio_init(ST7789V2_cfg_t *cfg) {
   gpio_set_mode(cfg->SCLK, GPIO_MODER_AF);
 
   // Set all pins to push pull
-  gpio_set_otype(cfg->RST, GPIO_OTYPER_PP);
-  gpio_set_otype(cfg->BL, GPIO_OTYPER_PP);
-  gpio_set_otype(cfg->DC, GPIO_OTYPER_PP);
-  gpio_set_otype(cfg->CS, GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->RST,  GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->BL,   GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->DC,   GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->CS,   GPIO_OTYPER_PP);
   gpio_set_otype(cfg->MOSI, GPIO_OTYPER_PP);
   gpio_set_otype(cfg->SCLK, GPIO_OTYPER_PP);
 
   // Set MOSI, SCLK, CS to high speed
   gpio_set_ospeed(cfg->MOSI, GPIO_OSPEEDR_VHIGH);
   gpio_set_ospeed(cfg->SCLK, GPIO_OSPEEDR_VHIGH);
-  gpio_set_ospeed(cfg->CS, GPIO_OSPEEDR_VHIGH);
+  gpio_set_ospeed(cfg->CS,   GPIO_OSPEEDR_VHIGH);
 
   // Set Pull Up on RST:
   gpio_set_pupd(cfg->RST, GPIO_PUPDR_PU);
@@ -204,49 +194,51 @@ void gpio_init(ST7789V2_cfg_t *cfg) {
 }
 
 static void gpio_enable_clock(GPIO_TypeDef* port) {
-  // Spi can only be on ports A, B or C
+  // SPI can only be on ports A, B or C
   if (port == GPIOA) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN;
   else if (port == GPIOB) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
   else if (port == GPIOC) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
 }
 
 static void gpio_set_mode(GPIO_Pin_t pin, uint32_t mode) {
-  uint32_t pos = pin.pin * 2;
+  uint32_t shift = __builtin_ctz(pin.pin) * 2U; 
+  uint32_t mask = 0x3U << shift; 
 
-  pin.port->MODER &= ~(0x3U << pos);
-  pin.port->MODER |=  (mode << pos);
+  pin.port->MODER = (pin.port->MODER & ~mask) | (mode << shift);
 }
 
 static void gpio_set_otype(GPIO_Pin_t pin, uint32_t type) {
-  pin.port->OTYPER &= ~(0x1u << pin.pin);
-  pin.port->OTYPER |= (type << pin.pin);
+  uint32_t shift = __builtin_ctz(pin.pin); 
+  uint32_t mask = 0x1U << shift; 
+
+  pin.port->OTYPER = (pin.port->OTYPER & ~mask) | (type << shift);
 }
 
 static void gpio_set_ospeed(GPIO_Pin_t pin, uint32_t speed) {
-  uint32_t pos = pin.pin * 2;
+  uint32_t shift = __builtin_ctz(pin.pin) * 2U; 
+  uint32_t mask = 0x3U << shift; 
 
-  pin.port->OSPEEDR &= ~(0x3u << pos);
-  pin.port->OSPEEDR |= (speed << pos);
+  pin.port->OSPEEDR = (pin.port->OSPEEDR & ~mask) | (speed << shift);
 }
 
 static void gpio_set_pupd(GPIO_Pin_t pin, uint32_t mode) {
-  uint32_t pos = pin.pin * 2;
+  uint32_t shift = __builtin_ctz(pin.pin) * 2U; 
+  uint32_t mask = 0x3U << shift; 
 
-  pin.port->PUPDR &= ~(0x3u << pos);
-  pin.port->PUPDR |= (mode << pos);
+  pin.port->PUPDR = (pin.port->PUPDR & ~mask) | (mode << shift);
 }
 
 static void gpio_set_af(GPIO_Pin_t pin, uint32_t af) {
-  uint32_t pos = pin.pin * 4;
+  uint32_t shift = __builtin_ctz(pin.pin) * 4U; 
 
-  if (pos > 31) {
-    pos = pos - 32;
-    pin.port->AFR[1] &= ~(0xF << pos);
-    pin.port->AFR[1] |= (af << pos);
+  if (shift > 31) {
+    shift = shift - 32;
+    uint32_t mask = 0x3U << shift; 
+    pin.port->AFR[1] = (pin.port->AFR[1] & ~mask) | (af << shift);
   }
   else {
-    pin.port->AFR[0] &= ~(0xF << pos);
-    pin.port->AFR[0] |= (af << pos);
+    uint32_t mask = 0x3U << shift; 
+    pin.port->AFR[0] = (pin.port->AFR[0] & ~mask) | (af << shift);
   }
 }
 
