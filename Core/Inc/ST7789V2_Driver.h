@@ -73,13 +73,25 @@ Written by Aeron Jarvis with extremely minor modifications by James Avery
 
 #define GPIO_RESET_LSB 16
 
-// #ifndef GPIO_PIN_RESET
-// #define GPIO_PIN_RESET 0
-// #endif
+#define GPIO_MODER_INPUT    0x0
+#define GPIO_MODER_OUTPUT   0x1
+#define GPIO_MODER_AF       0x2
+#define GPIO_MODER_ANALOG   0x3
 
-// #ifndef GPIO_PIN_SET
-// #define GPIO_PIN_SET 1
-// #endif
+#define GPIO_OTYPER_PP      0x0
+#define GPIO_OTYPER_OD      0x1
+
+#define GPIO_OSPEEDR_LOW    0x0   
+#define GPIO_OSPEEDR_MED    0x1
+#define GPIO_OSPEEDR_HIGH   0x2
+#define GPIO_OSPEEDR_VHIGH  0x3
+
+#define GPIO_PUPDR_DISABLE  0x0
+#define GPIO_PUPDR_PU       0x1
+#define GPIO_PUPDR_PD       0x2
+
+#define GPIO_AFR_SPI1_2     0x5
+#define GPIO_AFR_SPI3       0x3
 
 void delay_ms_approx(uint16_t ms);
 

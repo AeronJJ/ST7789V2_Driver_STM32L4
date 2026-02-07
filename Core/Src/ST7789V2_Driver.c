@@ -1,5 +1,12 @@
 #include "ST7789V2_Driver.h"
 
+static void gpio_enable_clock(GPIO_TypeDef* port);
+static void gpio_set_mode(GPIO_Pin_t pin, uint32_t mode);
+static void gpio_set_otype(GPIO_Pin_t pin, uint32_t type);
+static void gpio_set_ospeed(GPIO_Pin_t pin, uint32_t speed);
+static void gpio_set_pupd(GPIO_Pin_t pin, uint32_t mode);
+static void gpio_set_af(GPIO_Pin_t pin, uint32_t af);
+
 void delay_ms_approx(uint16_t ms) {
   // Crude ms delay function, use hal for more accurate timing functions
   for (int i = 0; i < 5714*ms; i++) {
@@ -140,14 +147,99 @@ void ST7789V2_Fill(ST7789V2_cfg_t* cfg, uint16_t* colour, uint32_t len) {
   }
 }
 
-void gpio_init(ST7789V2_cfg_t* cfg) {
-  RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN; // GPIOB for SPI2 pins
+void gpio_init(ST7789V2_cfg_t *cfg) {
+  // Enable clocks for all pins (technically MOSI, CS, and SCLK are all on same port so separate enables are redundant)
+  gpio_enable_clock(cfg->RST.port);
+  gpio_enable_clock(cfg->BL.port);
+  gpio_enable_clock(cfg->DC.port);
+  gpio_enable_clock(cfg->CS.port);
+  gpio_enable_clock(cfg->MOSI.port);
+  gpio_enable_clock(cfg->SCLK.port);
 
-  GPIOB->MODER = 0xB97FFFD7;
-  GPIOB->OTYPER = 0x00000000;
-  GPIOB->OSPEEDR = 0xCF000000;
-  GPIOB->PUPDR = 0x00000010;
-  GPIOB->AFR[1] = 0x50500000;
+  // Set RST, BL, DC, CS to output
+  gpio_set_mode(cfg->RST, GPIO_MODER_OUTPUT);
+  gpio_set_mode(cfg->BL,  GPIO_MODER_OUTPUT);
+  gpio_set_mode(cfg->DC,  GPIO_MODER_OUTPUT);
+  gpio_set_mode(cfg->CS,  GPIO_MODER_OUTPUT);
+
+  // Set MOSI and SCLK to Alternate Function
+  gpio_set_mode(cfg->MOSI, GPIO_MODER_AF);
+  gpio_set_mode(cfg->SCLK, GPIO_MODER_AF);
+
+  // Set all pins to push pull
+  gpio_set_otype(cfg->RST,  GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->BL,   GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->DC,   GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->CS,   GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->MOSI, GPIO_OTYPER_PP);
+  gpio_set_otype(cfg->SCLK, GPIO_OTYPER_PP);
+
+  // Set MOSI, SCLK, CS to high speed
+  gpio_set_ospeed(cfg->MOSI, GPIO_OSPEEDR_VHIGH);
+  gpio_set_ospeed(cfg->SCLK, GPIO_OSPEEDR_VHIGH);
+  gpio_set_ospeed(cfg->CS,   GPIO_OSPEEDR_VHIGH);
+
+  // Set Pull Up on RST:
+  gpio_set_pupd(cfg->RST, GPIO_PUPDR_PU);
+
+  // Set alternate function multiplexer for SCK, MOSI
+  if (cfg->spi == SPI3) { // SPI3 is 0x6
+    gpio_set_af(cfg->MOSI, GPIO_AFR_SPI3);
+    gpio_set_af(cfg->SCLK, GPIO_AFR_SPI3);
+  }
+  else { // SPI1 and SPI2 are 0x5
+    gpio_set_af(cfg->MOSI, GPIO_AFR_SPI1_2);
+    gpio_set_af(cfg->SCLK, GPIO_AFR_SPI1_2);
+  }
+}
+
+static void gpio_enable_clock(GPIO_TypeDef* port) {
+  // SPI can only be on ports A, B or C
+  if (port == GPIOA) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN;
+  else if (port == GPIOB) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
+  else if (port == GPIOC) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
+}
+
+static void gpio_set_mode(GPIO_Pin_t pin, uint32_t mode) {
+  uint32_t shift = __builtin_ctz(pin.pin) * 2U; 
+  uint32_t mask = 0x3U << shift; 
+
+  pin.port->MODER = (pin.port->MODER & ~mask) | (mode << shift);
+}
+
+static void gpio_set_otype(GPIO_Pin_t pin, uint32_t type) {
+  uint32_t shift = __builtin_ctz(pin.pin); 
+  uint32_t mask = 0x1U << shift; 
+
+  pin.port->OTYPER = (pin.port->OTYPER & ~mask) | (type << shift);
+}
+
+static void gpio_set_ospeed(GPIO_Pin_t pin, uint32_t speed) {
+  uint32_t shift = __builtin_ctz(pin.pin) * 2U; 
+  uint32_t mask = 0x3U << shift; 
+
+  pin.port->OSPEEDR = (pin.port->OSPEEDR & ~mask) | (speed << shift);
+}
+
+static void gpio_set_pupd(GPIO_Pin_t pin, uint32_t mode) {
+  uint32_t shift = __builtin_ctz(pin.pin) * 2U; 
+  uint32_t mask = 0x3U << shift; 
+
+  pin.port->PUPDR = (pin.port->PUPDR & ~mask) | (mode << shift);
+}
+
+static void gpio_set_af(GPIO_Pin_t pin, uint32_t af) {
+  uint32_t shift = __builtin_ctz(pin.pin) * 4U; 
+
+  if (shift > 31) {
+    shift = shift - 32;
+    uint32_t mask = 0x3U << shift; 
+    pin.port->AFR[1] = (pin.port->AFR[1] & ~mask) | (af << shift);
+  }
+  else {
+    uint32_t mask = 0x3U << shift; 
+    pin.port->AFR[0] = (pin.port->AFR[0] & ~mask) | (af << shift);
+  }
 }
 
 void spi_init(ST7789V2_cfg_t* cfg) {
