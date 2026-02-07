@@ -233,19 +233,27 @@ static void gpio_set_af(GPIO_Pin_t pin, uint32_t af) {
 
   if (shift > 31) {
     shift = shift - 32;
-    uint32_t mask = 0x3U << shift; 
+    uint32_t mask = 0xFU << shift; 
     pin.port->AFR[1] = (pin.port->AFR[1] & ~mask) | (af << shift);
   }
   else {
-    uint32_t mask = 0x3U << shift; 
+    uint32_t mask = 0xFU << shift; 
     pin.port->AFR[0] = (pin.port->AFR[0] & ~mask) | (af << shift);
   }
 }
 
 void spi_init(ST7789V2_cfg_t* cfg) {
   // Enable SPI clock
-  RCC->APB1ENR1 |= RCC_APB1ENR1_SPI2EN;
-
+  if (cfg->spi == SPI1) {
+    RCC->APB2ENR |= RCC_APB2ENR_SPI1EN;
+  }
+  else if (cfg->spi == SPI2) {
+    RCC->APB1ENR1 |= RCC_APB1ENR1_SPI2EN;
+  }
+  else if (cfg->spi == SPI3) {
+    RCC->APB1ENR1 |= RCC_APB1ENR1_SPI3EN;
+  }
+  
   // Disable SPI
   cfg->spi->CR1 &= ~SPI_CR1_SPE;
 
@@ -347,7 +355,7 @@ void spi_transmit_dma_8bit(ST7789V2_cfg_t* cfg, uint8_t* data, uint16_t len) {
   cfg->dma.channel->CCR = 0;
 
   // Peripheral = SPI2 data register
-  cfg->dma.channel->CPAR = (uint32_t)&SPI2->DR; 
+  cfg->dma.channel->CPAR = (uint32_t)&cfg->spi->DR;
   // Memory = pixel buffer
   cfg->dma.channel->CMAR = (uint32_t)data; 
   // Size of data
@@ -394,7 +402,7 @@ void spi_transmit_dma_16bit(ST7789V2_cfg_t* cfg, uint16_t* data, uint16_t len) {
   cfg->dma.channel->CCR = 0;
 
   // Peripheral = SPI2 data register
-  cfg->dma.channel->CPAR = (uint32_t)&SPI2->DR; 
+  cfg->dma.channel->CPAR = (uint32_t)&cfg->spi->DR;
   // Memory = pixel buffer
   cfg->dma.channel->CMAR = (uint32_t)data; 
   // Size of data
@@ -443,7 +451,7 @@ void spi_transmit_dma_16bit_noinc(ST7789V2_cfg_t* cfg, uint16_t* data, uint16_t 
   cfg->dma.channel->CCR = 0;
 
   // Peripheral = SPI2 data register
-  cfg->dma.channel->CPAR = (uint32_t)&SPI2->DR; 
+  cfg->dma.channel->CPAR = (uint32_t)&cfg->spi->DR;
   // Memory = pixel buffer
   cfg->dma.channel->CMAR = (uint32_t)data; 
   // Size of data

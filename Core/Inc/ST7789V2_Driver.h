@@ -91,7 +91,7 @@ Written by Aeron Jarvis with extremely minor modifications by James Avery
 #define GPIO_PUPDR_PD       0x2
 
 #define GPIO_AFR_SPI1_2     0x5
-#define GPIO_AFR_SPI3       0x3
+#define GPIO_AFR_SPI3       0x6
 
 void delay_ms_approx(uint16_t ms);
 
